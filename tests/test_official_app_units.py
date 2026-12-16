@@ -421,6 +421,26 @@ class TestParseUnit:
         assert unit.composition[1].name == "Tempestor Prime"
         assert unit.composition[1].wargear == {"Command Rod": 1}
 
+    def test_unindented_note_does_not_swallow_the_wargear_below_it(self):
+        # official_11 Militarum Tempestus Command Squad, unindented, with a
+        # hand annotation where "• Warlord" was: the note stays a decoration
+        # and the "◦" line is still the Tempestor Prime's wargear.
+        unit = parse_unit(
+            [
+                "Militarum Tempestus Command Squad (85 Points)",
+                "• 4x Tempestus Scion",
+                "◦ 4x Close combat weapon",
+                "• 1x Tempestor Prime",
+                "• Note: deep strike",
+                "◦ 1x Command Rod",
+            ],
+            "OTHER DATASHEETS",
+        )
+
+        assert unit.decorations == ["Note: deep strike"]
+        assert unit.composition[1].name == "Tempestor Prime"
+        assert unit.composition[1].wargear == {"Command Rod": 1}
+
     def test_enhancement_nested_under_a_model_set_is_lifted(self):
         # official_25 Company Heroes: the Ancient carries the enhancement.
         unit = parse_unit(
@@ -552,7 +572,8 @@ class TestParseUnit:
 
     def test_unrecognised_nested_root_becomes_a_decoration(self):
         # Synthetic: a model-set root that is not "Nx name" becomes a
-        # decoration, not a UnitComposition with num_models=None.
+        # decoration, not a UnitComposition with num_models=None. With no
+        # model set before it, its wargear is kept as a decoration too.
         unit = parse_unit(
             [
                 "Kroot Carnivores (65 Points)",
@@ -564,7 +585,7 @@ class TestParseUnit:
             "OTHER DATASHEETS",
         )
 
-        assert unit.decorations == ["Something odd"]
+        assert unit.decorations == ["Something odd", "1x Kroot rifle"]
         assert len(unit.composition) == 1
         assert unit.composition[0].name == "Kroot Carnivore"
         assert unit.composition[0].num_models == 9

@@ -231,24 +231,32 @@ def _populate(unit: Unit, roots: list[Node]) -> None:
     # Nested children mean each root is a model set with its wargear beneath.
     # A flat body means one implicit model set holding all of the wargear.
     if any(node.children for node in models):
+        model_set: UnitComposition | None = None
         for node in models:
             match = NUM_REGEX.match(node.text)
             if match is None:
                 # Not a model set we can count; like _add_wargear, keep it as
-                # a decoration rather than invent num_models.
+                # a decoration rather than invent num_models. A hand note in
+                # an unindented body ("• Note: …" above "◦ 1x Command Rod")
+                # takes the wargear below it; that wargear stays with the
+                # model set before the note, or is a decoration if none.
                 unit.decorations.append(node.text)
-                continue
-            model_set = UnitComposition(
-                name=match.group("name"), num_models=int(match.group("num"))
-            )
-            unit.add_model_set(model_set)
+            else:
+                model_set = UnitComposition(
+                    name=match.group("name"), num_models=int(match.group("num"))
+                )
+                unit.add_model_set(model_set)
             # Only one level is read: a third level (none in any fixture)
             # would be dropped silently.
             for child in node.children:
                 # In a multi-model unit the app writes "Warlord" and the
                 # enhancement under the model that carries it (official_11,
                 # official_25), so the keyword lift applies here too.
-                if not _lift_keyword(unit, child.text):
+                if _lift_keyword(unit, child.text):
+                    continue
+                if model_set is None:
+                    unit.decorations.append(child.text)
+                else:
                     _add_wargear(unit, model_set, child.text)
     else:
         model_set = UnitComposition(name=unit.name, num_models=1)
