@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Unit.allegiances` holds a unit's allegiance-style picks, one `Allegiance`
+  (`group`, `name`) per `<group>: <name>` body line of an official-app export
+  (`Mark of Chaos: Khorne`, `Houndpack Lance Keyword: Character`). These lines
+  used to land in `decorations`, which now keeps only lines listgrok can't
+  classify.
+
 ## [0.2.0] - 2026-11-26
 
 ### Added

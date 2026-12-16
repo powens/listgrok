@@ -46,9 +46,11 @@ DETACHMENT_REGEX = re.compile(
 )
 NUM_REGEX = re.compile(r"^(?P<num>\d{1,6})x\s(?P<name>.+)$")
 # French writes "Attachée en tant que : …", German "Angeschlossen als: …".
-ATTACHED_AS_REGEX = re.compile(
+ATTACHED_AS_LABEL_REGEX = re.compile(
     r"^(?:Attached as|Attachée en tant que|Angeschlossen als)\s?:"
-    r"\s*(?P<role>[^(\s](?:[^(]*[^(\s])?)\s*"
+)
+ATTACHED_AS_REGEX = re.compile(
+    ATTACHED_AS_LABEL_REGEX.pattern + r"\s*(?P<role>[^(\s](?:[^(]*[^(\s])?)\s*"
     r"(?:\((?P<detail>[^)]*)\))?$"
 )
 BULLET_REGEX = re.compile(r"^[•◦]\s*")
