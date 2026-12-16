@@ -489,6 +489,29 @@ class TestParseUnit:
         assert unit.decorations == []
         assert unit.composition[0].wargear == {"Ghostkeel fists": 1}
 
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "Mark of\u00a0Chaos: Khorne",
+            "Mark of  Chaos: Khorne",
+            "Mark of\u00a0Chaos\u00a0: Khorne",
+        ],
+    )
+    def test_pick_group_spacing_is_normalised(self, line):
+        # The localised exports use no-break spaces (CLAUDE.md); the group
+        # is read with plain single spaces so it compares like the English.
+        unit = parse_unit(
+            [
+                "Chaos Rhino (75 Points)",
+                f"  • {line}",
+                "  • 1x Havoc launcher",
+            ],
+            "OTHER DATASHEETS",
+        )
+
+        assert unit.allegiances == [Allegiance(group="Mark of Chaos", name="Khorne")]
+        assert unit.decorations == []
+
     def test_allegiance_beside_warlord_in_a_compact_body(self):
         # official_32: the pick and Warlord as bullet roots above a plain run.
         unit = parse_unit(

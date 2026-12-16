@@ -40,8 +40,10 @@ ENHANCEMENT_REGEX = re.compile(
 # shape GW prints: a group of 2-5 words, the first capitalised (checked in
 # _allegiance), and whitespace after the colon. That keeps a one-word label
 # ("Note: ...", an unknown locale's "Mejora: X") and a URL a decoration.
+# Words may be split by any run of spaces, including the no-break spaces of
+# the localised exports; the group is stored with single plain spaces.
 ALLEGIANCE_REGEX = re.compile(
-    r"^(?P<group>[^\s:]+(?: [^\s:]+){1,4})\s?:\s+(?P<name>\S.*)$"
+    r"^(?P<group>[^\s:]+(?:[ \u00a0]+[^\s:]+){1,4})[ \u00a0]?:\s+(?P<name>\S.*)$"
 )
 # Attached-as roles and details are a closed set, so the French and German
 # words map to the English ones and a consumer filtering on "Leader" needs no
@@ -193,7 +195,8 @@ def _allegiance(text: str) -> Allegiance | None:
         return None
     if match is None or not match.group("group")[0].isupper():
         return None
-    return Allegiance(group=match.group("group"), name=match.group("name").strip())
+    group = " ".join(match.group("group").split())
+    return Allegiance(group=group, name=match.group("name").strip())
 
 
 def _lift_keyword(unit: Unit, text: str) -> bool:
