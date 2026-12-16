@@ -382,6 +382,27 @@ OFFICIAL_EXAMPLES = {
         "attached_groups": 3,
         "decorations": {},
     },
+    # official_32 (app v2.9.0) starts at the faction line, with no name or
+    # points line above the header, and writes "(2000 points)" lowercase
+    # without a thousands separator.
+    "official_32.txt": {
+        "name": "",
+        "points": None,
+        "super_faction": "",
+        "faction": "Chaos Knights",
+        "detachments": ["Houndpack Lance", "Hunting Warpack"],
+        "detachment_points": 3,
+        "disposition": "Reconnaissance",
+        "army_size": "Strike Force",
+        "army_size_points": 2000,
+        "unit_count": 13,
+        "unit_points_total": 2000,
+        "attached_groups": 0,
+        "decorations": {
+            "War Dog Brigand": (["Houndpack Lance Keyword: Character"], 1),
+            "War Dog Karnivore": ["Houndpack Lance Keyword: Character"],
+        },
+    },
     # LVO 2026 lists (via listhammer): unindented app v2.6.0 exports. Most
     # carry player notes between the name and the header, which are dropped;
     # lvo2026_world_eaters has no "(N Points)" line, so its first block (song

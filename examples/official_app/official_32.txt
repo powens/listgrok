@@ -1,0 +1,90 @@
+Chaos Knights
+Houndpack Lance and Hunting Warpack (3 Detachment Points)
+Reconnaissance
+Strike Force (2000 points)
+
+
+CHARACTERS
+
+Knight Ruinator (325 points)
+  • 1x Darkflame lance
+    1x Fellbore
+    1x Terrorpulse missiles
+
+War Dog Brigand (135 points)
+  • Houndpack Lance Keyword: Character
+  • Warlord
+  • 1x Armoured feet
+    1x Avenger chaincannon
+    1x Daemonbreath spear
+    1x Diabolus heavy stubber
+
+War Dog Karnivore (145 points)
+  • Houndpack Lance Keyword: Character
+  • 1x Diabolus heavy stubber
+    1x Reaper chaintalon
+    1x Slaughterclaw
+
+War Dog Karnivore (165 points)
+  • Houndpack Lance Keyword: Character
+  • 1x Havoc multi-launcher
+    1x Reaper chaintalon
+    1x Slaughterclaw
+  • Enhancement: Final Howl (Aura)
+
+
+BATTLELINE
+
+War Dog Brigand (135 points)
+  • 1x Armoured feet
+    1x Avenger chaincannon
+    1x Daemonbreath spear
+    1x Diabolus heavy stubber
+
+War Dog Brigand (135 points)
+  • 1x Armoured feet
+    1x Avenger chaincannon
+    1x Daemonbreath spear
+    1x Diabolus heavy stubber
+
+War Dog Brigand (135 points)
+  • 1x Armoured feet
+    1x Avenger chaincannon
+    1x Daemonbreath spear
+    1x Diabolus heavy stubber
+
+War Dog Brigand (135 points)
+  • 1x Armoured feet
+    1x Avenger chaincannon
+    1x Daemonbreath spear
+    1x Diabolus heavy stubber
+
+War Dog Executioner (140 points)
+  • 1x Armoured feet
+    1x Diabolus heavy stubber
+    2x War Dog autocannon
+  • Enhancement: Snarling Rivalry (Upgrade)
+
+War Dog Executioner (140 points)
+  • 1x Armoured feet
+    1x Diabolus heavy stubber
+    2x War Dog autocannon
+  • Enhancement: Snarling Rivalry (Upgrade)
+
+War Dog Executioner (140 points)
+  • 1x Armoured feet
+    1x Diabolus heavy stubber
+    2x War Dog autocannon
+  • Enhancement: Snarling Rivalry (Upgrade)
+
+War Dog Stalker (135 points)
+  • 1x Avenger chaincannon
+    1x Diabolus heavy stubber
+    1x Slaughterclaw
+
+War Dog Stalker (135 points)
+  • 1x Avenger chaincannon
+    1x Diabolus heavy stubber
+    1x Slaughterclaw
+
+Exported with App Version: v2.9.0
