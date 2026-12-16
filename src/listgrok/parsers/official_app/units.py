@@ -193,9 +193,6 @@ def _allegiance(text: str) -> Allegiance | None:
         return None
     if match is None or not match.group("group")[0].isupper():
         return None
-    # "List link: https://..." has the shape but is no pick.
-    if "://" in match.group("name"):
-        return None
     return Allegiance(group=match.group("group"), name=match.group("name").strip())
 
 

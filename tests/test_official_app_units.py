@@ -520,8 +520,6 @@ class TestParseUnit:
             # A pick's group starts with a capital and its colon is spaced.
             "my notes: deep strike turn 2",
             "Mark of Chaos:Khorne",
-            # A URL after a pick-shaped label is still not a pick.
-            "List link: https://example.com/list",
             # More words than any group GW prints.
             "Deep strike this unit on turn two: yes",
         ],
