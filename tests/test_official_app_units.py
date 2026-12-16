@@ -510,6 +510,36 @@ class TestParseUnit:
         assert [m.name for m in unit.composition] == ["Chosen Champion", "Chosen"]
         assert unit.composition[0].wargear == {"Boltgun": 1}
 
+    @pytest.mark.parametrize(
+        "line",
+        [
+            # Issue #58: a hand annotation, a URL and an unknown-locale label.
+            "Note: deep strike turn 2",
+            "https://example.com/list",
+            "Mejora: X",
+            # A pick's group starts with a capital and its colon is spaced.
+            "my notes: deep strike turn 2",
+            "Mark of Chaos:Khorne",
+            # A URL after a pick-shaped label is still not a pick.
+            "List link: https://example.com/list",
+            # More words than any group GW prints.
+            "Deep strike this unit on turn two: yes",
+        ],
+    )
+    def test_non_pick_colon_line_becomes_a_decoration(self, line):
+        unit = parse_unit(
+            [
+                "Ghostkeel Battlesuit (150 Points)",
+                f"  • {line}",
+                "  • 1x Ghostkeel fists",
+            ],
+            "OTHER DATASHEETS",
+        )
+
+        assert unit.allegiances == []
+        assert unit.decorations == [line]
+        assert unit.composition[0].wargear == {"Ghostkeel fists": 1}
+
     def test_wargear_with_a_colon_stays_wargear(self):
         unit = parse_unit(
             [

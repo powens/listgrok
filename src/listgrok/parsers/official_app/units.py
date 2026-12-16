@@ -35,7 +35,14 @@ ENHANCEMENT_REGEX = re.compile(
 # the shape (a malformed Attached-as line is not a pick either), and never on
 # an "Nx" line, so a wargear name with a colon in it
 # stays wargear. French puts a space before the colon.
-ALLEGIANCE_REGEX = re.compile(r"^(?P<group>[^:]*[^:\s])\s?:\s*(?P<name>\S.*)$")
+#
+# Recognised by shape, not from a list of groups, so it is narrowed to the
+# shape GW prints: a group of 2-5 words, the first capitalised (checked in
+# _allegiance), and whitespace after the colon. That keeps a one-word label
+# ("Note: ...", an unknown locale's "Mejora: X") and a URL a decoration.
+ALLEGIANCE_REGEX = re.compile(
+    r"^(?P<group>[^\s:]+(?: [^\s:]+){1,4})\s?:\s+(?P<name>\S.*)$"
+)
 # Attached-as roles and details are a closed set, so the French and German
 # words map to the English ones and a consumer filtering on "Leader" needs no
 # translation table. A word not listed is kept verbatim.
@@ -184,7 +191,10 @@ def _allegiance(text: str) -> Allegiance | None:
     # A malformed "Attached as: …" line stays a decoration, not a pick.
     if match is not None and ATTACHED_AS_LABEL_REGEX.match(text) is not None:
         return None
-    if match is None:
+    if match is None or not match.group("group")[0].isupper():
+        return None
+    # "List link: https://..." has the shape but is no pick.
+    if "://" in match.group("name"):
         return None
     return Allegiance(group=match.group("group"), name=match.group("name").strip())
 
