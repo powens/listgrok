@@ -40,10 +40,11 @@ ENHANCEMENT_REGEX = re.compile(
 # shape GW prints: a group of 2-5 words, the first capitalised (checked in
 # _allegiance), and whitespace after the colon. That keeps a one-word label
 # ("Note: ...", an unknown locale's "Mejora: X") and a URL a decoration.
-# Words may be split by any run of spaces, including the no-break spaces of
-# the localised exports; the group is stored with single plain spaces.
+# Words may be split by any run of whitespace, including the no-break and
+# narrow no-break spaces of the localised exports; the group is stored with
+# single plain spaces.
 ALLEGIANCE_REGEX = re.compile(
-    r"^(?P<group>[^\s:]+(?:[ \u00a0]+[^\s:]+){1,4})[ \u00a0]?:\s+(?P<name>\S.*)$"
+    r"^(?P<group>[^\s:]+(?:\s+[^\s:]+){1,4})\s?:\s+(?P<name>\S.*)$"
 )
 # Attached-as roles and details are a closed set, so the French and German
 # words map to the English ones and a consumer filtering on "Leader" needs no
@@ -108,13 +109,14 @@ def _indent_tree(body_lines: Sequence[str]) -> list[Node]:
 def _glyph_tree(body_lines: Sequence[str]) -> list[Node]:
     """Build the forest for an unindented body where every line is bulleted.
 
-    A "◦" line is wargear of the nearest "•" line above it that is not a
-    keyword; every "•" line is a root. A body with no "◦" line therefore stays
-    flat, like a single-model unit in the classic dialect. Skipping keywords
-    matters because the indented export nests "Warlord" under the model that
-    carries it, above that model's wargear (official_11); with the indentation
-    gone it reads "• 1x Tempestor Prime" / "• Warlord" / "◦ 1x Command Rod",
-    and the Command Rod belongs to the Tempestor Prime.
+    A "◦" line is wargear of the nearest "Nx" "•" line above it; every "•"
+    line is a root. A body with no "◦" line therefore stays flat, like a
+    single-model unit in the classic dialect. Skipping other "•" lines matters
+    because the indented export nests "Warlord" under the model that carries
+    it, above that model's wargear (official_11); with the indentation gone it
+    reads "• 1x Tempestor Prime" / "• Warlord" / "◦ 1x Command Rod", and the
+    Command Rod belongs to the Tempestor Prime. A hand note in that place
+    ("• Note: deep strike") is skipped the same way.
     """
     roots: list[Node] = []
     parent: Node | None = None
@@ -124,7 +126,7 @@ def _glyph_tree(body_lines: Sequence[str]) -> list[Node]:
             parent.children.append(node)
             continue
         roots.append(node)
-        if not _is_keyword(node.text):
+        if NUM_REGEX.match(node.text) is not None:
             parent = node
     return roots
 
@@ -231,41 +233,44 @@ def _translate_role_detail(detail: str) -> str:
 def _populate(unit: Unit, roots: list[Node]) -> None:
     models = [node for node in roots if not _lift_keyword(unit, node.text)]
 
-    # Nested children mean each root is a model set with its wargear beneath.
-    # A flat body means one implicit model set holding all of the wargear.
-    if any(node.children for node in models):
-        model_set: UnitComposition | None = None
+    # Children under an "Nx" root mean each root is a model set with its
+    # wargear beneath. Otherwise the body is flat: one implicit model set
+    # holding all of the wargear. Only "Nx" roots count, so a hand note
+    # indented shallower than the rest of the body ("• Note: …" above the
+    # wargear) cannot leave a unit with no model set.
+    if any(node.children and NUM_REGEX.match(node.text) for node in models):
         for node in models:
             match = NUM_REGEX.match(node.text)
             if match is None:
                 # Not a model set we can count; like _add_wargear, keep it as
-                # a decoration rather than invent num_models. A hand note in
-                # an unindented body ("• Note: …" above "◦ 1x Command Rod")
-                # takes the wargear below it; that wargear stays with the
-                # model set before the note, or is a decoration if none.
+                # a decoration rather than invent num_models. What is nested
+                # under it is a decoration too: crediting it to another model
+                # set would make that set's wargear counts wrong.
                 unit.decorations.append(node.text)
-            else:
-                model_set = UnitComposition(
-                    name=match.group("name"), num_models=int(match.group("num"))
-                )
-                unit.add_model_set(model_set)
+                for child in node.children:
+                    if not _lift_keyword(unit, child.text):
+                        unit.decorations.append(child.text)
+                continue
+            model_set = UnitComposition(
+                name=match.group("name"), num_models=int(match.group("num"))
+            )
+            unit.add_model_set(model_set)
             # Only one level is read: a third level (none in any fixture)
             # would be dropped silently.
             for child in node.children:
                 # In a multi-model unit the app writes "Warlord" and the
                 # enhancement under the model that carries it (official_11,
                 # official_25), so the keyword lift applies here too.
-                if _lift_keyword(unit, child.text):
-                    continue
-                if model_set is None:
-                    unit.decorations.append(child.text)
-                else:
+                if not _lift_keyword(unit, child.text):
                     _add_wargear(unit, model_set, child.text)
     else:
         model_set = UnitComposition(name=unit.name, num_models=1)
         unit.add_model_set(model_set)
         for node in models:
             _add_wargear(unit, model_set, node.text)
+            for child in node.children:
+                if not _lift_keyword(unit, child.text):
+                    _add_wargear(unit, model_set, child.text)
 
 
 def _add_wargear(unit: Unit, model_set: UnitComposition, text: str) -> None:

@@ -495,6 +495,9 @@ class TestParseUnit:
             "Mark of\u00a0Chaos: Khorne",
             "Mark of  Chaos: Khorne",
             "Mark of\u00a0Chaos\u00a0: Khorne",
+            # French typography sets a narrow no-break space before a colon.
+            "Mark of Chaos\u202f: Khorne",
+            "Mark of\tChaos: Khorne",
         ],
     )
     def test_pick_group_spacing_is_normalised(self, line):
@@ -613,6 +616,43 @@ class TestParseUnit:
         assert unit.composition[0].name == "Kroot Carnivore"
         assert unit.composition[0].num_models == 9
         assert unit.composition[0].wargear == {"Kroot rifle": 9}
+
+    def test_wargear_under_an_uncounted_root_is_not_credited_elsewhere(self):
+        # Synthetic: in an indented body the nesting is explicit, so the
+        # wargear under a root that is not "Nx" is not the model set's above.
+        unit = parse_unit(
+            [
+                "Plague Marines (90 Points)",
+                "  • 4x Plague Marine",
+                "     ◦ 4x Boltgun",
+                "  • Plague Champion",
+                "     ◦ 1x Power fist",
+            ],
+            "BATTLELINE",
+        )
+
+        assert unit.decorations == ["Plague Champion", "1x Power fist"]
+        assert len(unit.composition) == 1
+        assert unit.composition[0].wargear == {"Boltgun": 4}
+
+    def test_note_shallower_than_the_body_keeps_the_implicit_model_set(self):
+        # Synthetic: a hand note one level out from a single-model body holds
+        # the lines below it; the unit still gets its implicit model set.
+        unit = parse_unit(
+            [
+                "Chaos Lord (90 Points)",
+                "• Note: deep strike",
+                "  • Warlord",
+                "  • 1x Bolt pistol",
+            ],
+            "CHARACTERS",
+        )
+
+        assert unit.is_warlord
+        assert unit.decorations == ["Note: deep strike"]
+        assert len(unit.composition) == 1
+        assert unit.composition[0].name == "Chaos Lord"
+        assert unit.composition[0].wargear == {"Bolt pistol": 1}
 
     @pytest.mark.parametrize(
         "line,role,detail",
