@@ -168,6 +168,23 @@ class TestBuildTree:
             "9x Combi-bolter",
         ]
 
+    def test_out_dented_pick_takes_no_children(self):
+        # official_4's out-dented "Attached as:" layout, with a pick in that
+        # position: the wargear below it belongs to the unit, not the pick.
+        unit = parse_unit(
+            [
+                "Chaos Lord (100 Points)",
+                "• Mark of Chaos: Khorne",
+                "  • 1x Bolt pistol",
+                "    1x Chainsword",
+            ],
+            "CHARACTERS",
+        )
+
+        assert unit.allegiances == [Allegiance(group="Mark of Chaos", name="Khorne")]
+        assert unit.composition[0].wargear == {"Bolt pistol": 1, "Chainsword": 1}
+        assert unit.decorations == []
+
 
 class TestParseUnit:
     def test_single_model_unit_gets_one_implicit_model_set(self):

@@ -88,8 +88,9 @@ def _indent_tree(body_lines: Sequence[str]) -> list[Node]:
             stack.pop()
         (stack[-1].children if stack else roots).append(node)
         # The same export puts "• Attached as: …" one level out from the rest
-        # of the body; it is a keyword line and never holds children.
-        if not ATTACHED_AS_REGEX.match(text):
+        # of the body. Keyword lines never hold children: _populate lifts them
+        # off, and anything nested under one would be lifted with it.
+        if not _is_keyword(text):
             stack.append(node)
 
     return roots
