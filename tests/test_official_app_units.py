@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from listgrok import ParseError
+from listgrok import Allegiance, ParseError
 from listgrok.parsers.official_app.units import build_tree, parse_unit
 
 # Cases citing official_1 to official_10 were trimmed from exports since
@@ -167,6 +167,23 @@ class TestBuildTree:
             "9x Accursed weapon",
             "9x Combi-bolter",
         ]
+
+    def test_out_dented_pick_takes_no_children(self):
+        # official_4's out-dented "Attached as:" layout, with a pick in that
+        # position: the wargear below it belongs to the unit, not the pick.
+        unit = parse_unit(
+            [
+                "Chaos Lord (100 Points)",
+                "• Mark of Chaos: Khorne",
+                "  • 1x Bolt pistol",
+                "    1x Chainsword",
+            ],
+            "CHARACTERS",
+        )
+
+        assert unit.allegiances == [Allegiance(group="Mark of Chaos", name="Khorne")]
+        assert unit.composition[0].wargear == {"Bolt pistol": 1, "Chainsword": 1}
+        assert unit.decorations == []
 
 
 class TestParseUnit:
@@ -423,6 +440,19 @@ class TestParseUnit:
         assert unit.composition[1].wargear == {"Combat Knife": 1}
 
     def test_unrecognised_body_line_becomes_a_decoration(self):
+        unit = parse_unit(
+            [
+                "Ghostkeel Battlesuit (150 Points)",
+                "  • Something odd",
+                "  • 1x Ghostkeel fists",
+            ],
+            "OTHER DATASHEETS",
+        )
+
+        assert unit.decorations == ["Something odd"]
+        assert unit.composition[0].wargear == {"Ghostkeel fists": 1}
+
+    def test_group_and_pick_line_is_an_allegiance(self):
         # Synthetic, in the shape of official_15's "Mark of Chaos: <god>".
         unit = parse_unit(
             [
@@ -433,8 +463,64 @@ class TestParseUnit:
             "OTHER DATASHEETS",
         )
 
-        assert unit.decorations == ["Daemonic Allegiance: Tzeentch"]
+        assert unit.allegiances == [
+            Allegiance(group="Daemonic Allegiance", name="Tzeentch")
+        ]
+        assert unit.decorations == []
         assert unit.composition[0].wargear == {"Ghostkeel fists": 1}
+
+    def test_allegiance_beside_warlord_in_a_compact_body(self):
+        # official_32: the pick and Warlord as bullet roots above a plain run.
+        unit = parse_unit(
+            [
+                "War Dog Brigand (135 points)",
+                "• Houndpack Lance Keyword: Character",
+                "• Warlord",
+                "• 1x Armoured feet",
+                "1x Avenger chaincannon",
+            ],
+            "CHARACTERS",
+        )
+
+        assert unit.allegiances == [
+            Allegiance(group="Houndpack Lance Keyword", name="Character")
+        ]
+        assert unit.is_warlord
+        assert unit.decorations == []
+        assert unit.composition[0].wargear == {
+            "Armoured feet": 1,
+            "Avenger chaincannon": 1,
+        }
+
+    def test_allegiance_in_a_glyph_body_is_not_a_model_set(self):
+        # With every line bulleted, a pick above "◦" wargear must not take it.
+        unit = parse_unit(
+            [
+                "Chosen (140 Points)",
+                "• Mark of Chaos : Khorne",
+                "• 1x Chosen Champion",
+                "◦ 1x Boltgun",
+                "• 4x Chosen",
+                "◦ 4x Boltgun",
+            ],
+            "OTHER DATASHEETS",
+        )
+
+        assert unit.allegiances == [Allegiance(group="Mark of Chaos", name="Khorne")]
+        assert [m.name for m in unit.composition] == ["Chosen Champion", "Chosen"]
+        assert unit.composition[0].wargear == {"Boltgun": 1}
+
+    def test_wargear_with_a_colon_stays_wargear(self):
+        unit = parse_unit(
+            [
+                "Test Unit (50 Points)",
+                "  • 1x Test cannon: focused",
+            ],
+            "OTHER DATASHEETS",
+        )
+
+        assert unit.allegiances == []
+        assert unit.composition[0].wargear == {"Test cannon: focused": 1}
 
     def test_unrecognised_nested_root_becomes_a_decoration(self):
         # Synthetic: a model-set root that is not "Nx name" becomes a

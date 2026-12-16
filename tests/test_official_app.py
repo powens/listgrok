@@ -91,8 +91,8 @@ OFFICIAL_EXAMPLES = {
         "decorations": {},
     },
     # official_15: an "Attached unit 1" group under CHARACTERS (no ATTACHED UNITS
-    # section), and "Mark of Chaos: <god>" body lines, which land in
-    # decorations. The two Chosen differ in mark, hence the points-qualified keys.
+    # section), and "Mark of Chaos: <god>" picks. The two Chosen differ in
+    # mark, hence the points-qualified keys.
     "official_15.txt": {
         "name": "Host of Urlakh",
         "points": 2000,
@@ -106,7 +106,8 @@ OFFICIAL_EXAMPLES = {
         "unit_count": 15,
         "unit_points_total": 2000,
         "attached_groups": 1,
-        "decorations": {
+        "decorations": {},
+        "allegiances": {
             "Chaos Lord": ["Mark of Chaos: Khorne"],
             "Chosen (140)": ["Mark of Chaos: Khorne"],
             "Cultist Mob": ["Mark of Chaos: Khorne"],
@@ -277,7 +278,7 @@ OFFICIAL_EXAMPLES = {
         "attached_groups": 2,
         "decorations": {},
     },
-    # official_26: "<Detachment> Keywords: Character" body lines land in decorations.
+    # official_26: "<Detachment> Keywords: Character" picks.
     "official_26.txt": {
         "name": "I have no idea what i’m doing… but can you kill this?",
         "points": 1990,
@@ -291,7 +292,8 @@ OFFICIAL_EXAMPLES = {
         "unit_count": 13,
         "unit_points_total": 1990,
         "attached_groups": 0,
-        "decorations": {
+        "decorations": {},
+        "allegiances": {
             "Baneblade": ["Steel Hammer Keywords: Character"],
             "Doomhammer": ["Steel Hammer Keywords: Character"],
         },
@@ -382,6 +384,28 @@ OFFICIAL_EXAMPLES = {
         "attached_groups": 3,
         "decorations": {},
     },
+    # official_32 (app v2.9.0) starts at the faction line, with no name or
+    # points line above the header, and writes "(2000 points)" lowercase
+    # without a thousands separator.
+    "official_32.txt": {
+        "name": "",
+        "points": None,
+        "super_faction": "",
+        "faction": "Chaos Knights",
+        "detachments": ["Houndpack Lance", "Hunting Warpack"],
+        "detachment_points": 3,
+        "disposition": "Reconnaissance",
+        "army_size": "Strike Force",
+        "army_size_points": 2000,
+        "unit_count": 13,
+        "unit_points_total": 2000,
+        "attached_groups": 0,
+        "decorations": {},
+        "allegiances": {
+            "War Dog Brigand": (["Houndpack Lance Keyword: Character"], 1),
+            "War Dog Karnivore": ["Houndpack Lance Keyword: Character"],
+        },
+    },
     # LVO 2026 lists (via listhammer): unindented app v2.6.0 exports. Most
     # carry player notes between the name and the header, which are dropped;
     # lvo2026_world_eaters has no "(N Points)" line, so its first block (song
@@ -430,7 +454,8 @@ OFFICIAL_EXAMPLES = {
         "unit_count": 14,
         "unit_points_total": 2000,
         "attached_groups": 0,
-        "decorations": {
+        "decorations": {},
+        "allegiances": {
             # One of each of these War Dogs carries the keyword line and its
             # same-named siblings do not; the Executioners all cost 140, so
             # a "Name (points)" key cannot single it out.
@@ -664,21 +689,20 @@ OFFICIAL_EXAMPLES = {
         "unit_count": 14,
         "unit_points_total": 1995,
         "attached_groups": 0,
+        # The footnote is the app's note, not a pick, so it stays a decoration.
         "decorations": {
             "War Dog Karnivore": (
-                [
-                    "Houndpack Lance Keyword: Character",
-                    "This Datasheet also has the Battleline keyword",
-                ],
+                ["This Datasheet also has the Battleline keyword"],
                 2,
             ),
             "War Dog Stalker": (
-                [
-                    "Houndpack Lance Keyword: Character",
-                    "This Datasheet also has the Battleline keyword",
-                ],
+                ["This Datasheet also has the Battleline keyword"],
                 1,
             ),
+        },
+        "allegiances": {
+            "War Dog Karnivore": (["Houndpack Lance Keyword: Character"], 2),
+            "War Dog Stalker": (["Houndpack Lance Keyword: Character"], 1),
         },
     },
     "listhammer_imperial_knights_de.txt": {
@@ -751,7 +775,8 @@ OFFICIAL_EXAMPLES = {
         "unit_count": 19,
         "unit_points_total": 2000,
         "attached_groups": 3,
-        "decorations": {"Trygon": ["Subterranean Assault Keywords: Character"]},
+        "decorations": {},
+        "allegiances": {"Trygon": ["Subterranean Assault Keywords: Character"]},
     },
     "listhammer_world_eaters_de.txt": {
         # The German app in the newer dialect, joining detachments with "und".
@@ -873,6 +898,34 @@ Test Unit (50 Points)
 """
 
 
+def _assert_per_unit(filename, expected_by_unit, lines_of):
+    """Check one per-unit list field against a fixture's table of it.
+
+    A "Name (points)" key wins over a plain "Name" one, for a list whose
+    same-named units differ (official_15). A (lines, n) value means exactly n
+    same-named units carry the lines and the rest carry none
+    (lvo2026_chaos_knights' War Dogs).
+    """
+    carriers: dict[str, int] = {}
+    for unit in parse_example(filename).units:
+        lines = lines_of(unit)
+        key = f"{unit.name} ({unit.points})"
+        if key not in expected_by_unit:
+            key = unit.name
+        expected = expected_by_unit.get(key, [])
+        if isinstance(expected, tuple):
+            if lines:
+                carriers[key] = carriers.get(key, 0) + 1
+            expected = expected[0] if lines else []
+        assert lines == expected, f"{filename}: {unit.name} has unexpected lines"
+
+    assert carriers == {
+        key: value[1]
+        for key, value in expected_by_unit.items()
+        if isinstance(value, tuple)
+    }, f"{filename}: wrong number of units carry counted lines"
+
+
 class TestAllOfficialExamples:
     @pytest.mark.parametrize("filename", sorted(OFFICIAL_EXAMPLES))
     def test_metadata(self, filename):
@@ -894,35 +947,13 @@ class TestAllOfficialExamples:
 
     @pytest.mark.parametrize("filename", sorted(OFFICIAL_EXAMPLES))
     def test_units_are_well_formed(self, filename):
-        expected_decorations = OFFICIAL_EXAMPLES[filename]["decorations"]
         army_list = parse_example(filename)
-        carriers: dict[str, int] = {}
 
         for unit in army_list.units:
             assert unit.name, f"{filename}: unit with empty name"
             assert isinstance(unit.points, int)
             assert unit.sheet_type, f"{filename}: {unit.name} has no sheet type"
             assert unit.composition, f"{filename}: {unit.name} has no composition"
-            # decorations is an escape hatch for body lines that are neither
-            # "Nx wargear" nor a known keyword ("Mark of Chaos: Khorne" in
-            # official_15); each entry tabulates them per unit name, and
-            # anything else appearing means an Enhancements:/wargear match
-            # regressed rather than the fixture growing a legitimately odd line.
-            # A "Name (points)" key wins over a plain "Name" one, for a list
-            # whose same-named units decorate differently (official_15).
-            key = f"{unit.name} ({unit.points})"
-            if key not in expected_decorations:
-                key = unit.name
-            expected = expected_decorations.get(key, [])
-            # A (lines, n) value: exactly n same-named units carry the lines
-            # and the rest carry none (lvo2026_chaos_knights' War Dogs).
-            if isinstance(expected, tuple):
-                if unit.decorations:
-                    carriers[key] = carriers.get(key, 0) + 1
-                expected = expected[0] if unit.decorations else []
-            assert unit.decorations == expected, (
-                f"{filename}: {unit.name} has unexpected decorations"
-            )
             for model_set in unit.composition:
                 assert model_set.name, f"{filename}: {unit.name} model set unnamed"
                 assert model_set.num_models, (
@@ -930,11 +961,28 @@ class TestAllOfficialExamples:
                 )
                 assert all(count > 0 for count in model_set.wargear.values())
 
-        assert carriers == {
-            key: value[1]
-            for key, value in expected_decorations.items()
-            if isinstance(value, tuple)
-        }, f"{filename}: wrong number of units carry counted decorations"
+    @pytest.mark.parametrize("filename", sorted(OFFICIAL_EXAMPLES))
+    def test_decorations(self, filename):
+        # decorations is an escape hatch for body lines that are neither
+        # "Nx wargear" nor a known keyword (an app footnote in
+        # listhammer_chaos_knights); each entry tabulates them per unit name,
+        # and anything else appearing means a keyword or wargear match
+        # regressed rather than the fixture growing a legitimately odd line.
+        _assert_per_unit(
+            filename,
+            OFFICIAL_EXAMPLES[filename]["decorations"],
+            lambda unit: unit.decorations,
+        )
+
+    @pytest.mark.parametrize("filename", sorted(OFFICIAL_EXAMPLES))
+    def test_allegiances(self, filename):
+        # Optional key: "<group>: <name>" picks ("Mark of Chaos: Khorne" in
+        # official_15), written back in that form to tabulate them.
+        _assert_per_unit(
+            filename,
+            OFFICIAL_EXAMPLES[filename].get("allegiances", {}),
+            lambda unit: [f"{pick.group}: {pick.name}" for pick in unit.allegiances],
+        )
 
     @pytest.mark.parametrize("filename", sorted(OFFICIAL_EXAMPLES))
     def test_parsed_list_is_json_serialisable(self, filename):

@@ -21,6 +21,17 @@ class Attachment:
 
 
 @dataclass
+class Allegiance:
+    """One allegiance-style pick printed in a unit's body: "<group>: <name>"."""
+
+    group: str = ""  # "Mark of Chaos", "Houndpack Lance Keyword" — verbatim
+    name: str = ""  # "Khorne", "Character" — verbatim
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass
 class UnitComposition:
     name: str
     num_models: int | None = None
@@ -46,6 +57,7 @@ class Unit:
     composition: list[UnitComposition] = field(default_factory=list)
     decorations: list[str] = field(default_factory=list)
     attachment: Attachment | None = None
+    allegiances: list[Allegiance] = field(default_factory=list)
 
     def add_model_set(self, model_set: UnitComposition):
         self.composition.append(model_set)

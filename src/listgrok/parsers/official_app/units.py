@@ -14,8 +14,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from listgrok.exceptions import ParseError
-from listgrok.models import Attachment, Unit, UnitComposition
+from listgrok.models import Allegiance, Attachment, Unit, UnitComposition
 from listgrok.parsers.official_app.blocks import (
+    ATTACHED_AS_LABEL_REGEX,
     ATTACHED_AS_REGEX,
     BULLET_REGEX,
     NUM_REGEX,
@@ -29,6 +30,12 @@ WARLORD_LINES = frozenset({"Warlord", "Seigneur de Guerre", "Kriegsherr"})
 ENHANCEMENT_REGEX = re.compile(
     r"^(?:Enhancements?|Optimisations?|Verbesserung(?:en)?)\s?:\s*(?P<name>.*)$"
 )
+# An allegiance-style pick: "Mark of Chaos: Khorne", "Houndpack Lance Keyword:
+# Character". Tried after the Enhancement and Attached-as labels, which share
+# the shape (a malformed Attached-as line is not a pick either), and never on
+# an "Nx" line, so a wargear name with a colon in it
+# stays wargear. French puts a space before the colon.
+ALLEGIANCE_REGEX = re.compile(r"^(?P<group>[^:]*[^:\s])\s?:\s*(?P<name>\S.*)$")
 # Attached-as roles and details are a closed set, so the French and German
 # words map to the English ones and a consumer filtering on "Leader" needs no
 # translation table. A word not listed is kept verbatim.
@@ -81,8 +88,9 @@ def _indent_tree(body_lines: Sequence[str]) -> list[Node]:
             stack.pop()
         (stack[-1].children if stack else roots).append(node)
         # The same export puts "• Attached as: …" one level out from the rest
-        # of the body; it is a keyword line and never holds children.
-        if not ATTACHED_AS_REGEX.match(text):
+        # of the body. Keyword lines never hold children: _populate lifts them
+        # off, and anything nested under one would be lifted with it.
+        if not _is_keyword(text):
             stack.append(node)
 
     return roots
@@ -164,7 +172,21 @@ def _is_keyword(text: str) -> bool:
         text in WARLORD_LINES
         or ENHANCEMENT_REGEX.match(text) is not None
         or ATTACHED_AS_REGEX.match(text) is not None
+        or _allegiance(text) is not None
     )
+
+
+def _allegiance(text: str) -> Allegiance | None:
+    """The pick a "<group>: <name>" line makes; None for any other line."""
+    if NUM_REGEX.match(text) is not None:
+        return None
+    match = ALLEGIANCE_REGEX.match(text)
+    # A malformed "Attached as: …" line stays a decoration, not a pick.
+    if match is not None and ATTACHED_AS_LABEL_REGEX.match(text) is not None:
+        return None
+    if match is None:
+        return None
+    return Allegiance(group=match.group("group"), name=match.group("name").strip())
 
 
 def _lift_keyword(unit: Unit, text: str) -> bool:
@@ -181,6 +203,8 @@ def _lift_keyword(unit: Unit, text: str) -> bool:
             role=ROLE_NAMES.get(role, role),
             role_detail=_translate_role_detail(detail),
         )
+    elif (pick := _allegiance(text)) is not None:
+        unit.allegiances.append(pick)
     else:
         return False
     return True
