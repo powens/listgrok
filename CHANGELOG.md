@@ -13,7 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`group`, `name`) per `<group>: <name>` body line of an official-app export
   (`Mark of Chaos: Khorne`, `Houndpack Lance Keyword: Character`). These lines
   used to land in `decorations`, which now keeps only lines listgrok can't
-  classify.
+  classify. A line counts as a pick only if its group is 2–5 title-case words
+  (`Mark of Chaos`) and a space follows the colon, so a hand note
+  (`Note: deep strike`, `Deep strike on turn: two`) or a URL stays a
+  decoration.
+
+### Fixed
+
+- An `Attached as:` line whose words are split by no-break spaces (as in the
+  localised exports) now sets `Unit.attachment`; it used to be a decoration.
+- A hand note in an official-app unit body no longer costs wargear or model
+  sets. Unindented, the `◦` wargear after `• Note: …` stays with the model set
+  above it instead of being dropped. Indented one level out from the body,
+  the note no longer hides the model sets under it, which left the unit with
+  none.
+- In an unindented official-app body, the `◦` wargear under a `•` model line
+  without a count is kept as decorations instead of being dropped.
 
 ## [0.2.0] - 2026-11-26
 
