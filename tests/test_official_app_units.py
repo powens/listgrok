@@ -568,6 +568,10 @@ class TestParseUnit:
             "Mark of Chaos:Khorne",
             # More words than any group GW prints.
             "Deep strike this unit on turn two: yes",
+            # GW's groups are title case: every word after the first is
+            # capitalised or a short connector ("Mark of Chaos").
+            "Deep strike on turn: two",
+            "Note to self: deep strike",
         ],
     )
     def test_non_pick_colon_line_becomes_a_decoration(self, line):
@@ -653,6 +657,84 @@ class TestParseUnit:
         assert len(unit.composition) == 1
         assert unit.composition[0].name == "Chaos Lord"
         assert unit.composition[0].wargear == {"Bolt pistol": 1}
+
+    def test_note_shallower_than_a_multi_model_body_keeps_its_model_sets(self):
+        # Synthetic: a hand note one level out from model sets that hold
+        # wargear does not turn them into wargear of an implicit model set.
+        unit = parse_unit(
+            [
+                "Plague Marines (90 Points)",
+                "• Note: deep strike",
+                "  • 4x Plague Marine",
+                "     ◦ 4x Boltgun",
+                "  • 1x Plague Champion",
+                "     ◦ 1x Power fist",
+            ],
+            "BATTLELINE",
+        )
+
+        assert unit.decorations == ["Note: deep strike"]
+        assert [(m.name, m.num_models, m.wargear) for m in unit.composition] == [
+            ("Plague Marine", 4, {"Boltgun": 4}),
+            ("Plague Champion", 1, {"Power fist": 1}),
+        ]
+
+    def test_multi_word_note_does_not_take_the_wargear_below_it(self):
+        # Synthetic: a note at the model-set level is not a pick, so the
+        # wargear nested under it is not a model set of its own.
+        unit = parse_unit(
+            [
+                "Plague Marines (90 Points)",
+                "  • 4x Plague Marine",
+                "     ◦ 4x Boltgun",
+                "  • Deep strike on turn: two",
+                "     ◦ 1x Power fist",
+            ],
+            "BATTLELINE",
+        )
+
+        assert unit.allegiances == []
+        assert unit.decorations == ["Deep strike on turn: two", "1x Power fist"]
+        assert len(unit.composition) == 1
+        assert unit.composition[0].wargear == {"Boltgun": 4}
+
+    def test_glyph_wargear_under_an_uncounted_line_is_not_credited_elsewhere(self):
+        # Synthetic: the glyph form of
+        # test_wargear_under_an_uncounted_root_is_not_credited_elsewhere.
+        unit = parse_unit(
+            [
+                "Plague Marines (90 Points)",
+                "• 4x Plague Marine",
+                "◦ 4x Boltgun",
+                "• Plague Champion",
+                "◦ 1x Power fist",
+            ],
+            "BATTLELINE",
+        )
+
+        assert unit.decorations == ["Plague Champion", "1x Power fist"]
+        assert len(unit.composition) == 1
+        assert unit.composition[0].wargear == {"Boltgun": 4}
+
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "Attached as: Leader (Character)",
+            "Attachée en tant que : Meneur (Personnage)",
+            "Angeschlossen als: Anführer (Charaktermodell)",
+        ],
+    )
+    def test_attached_as_with_no_break_spaces_is_an_attachment(self, line):
+        # The localised exports use no-break spaces (CLAUDE.md); the label
+        # must not fall through to the allegiance pick it is shaped like.
+        unit = parse_unit(["Mek (55 Points)", f"• {line}", "• 1x Outils de Mek"], "")
+
+        assert unit.allegiances == []
+        assert unit.attachment is not None
+        assert (unit.attachment.role, unit.attachment.role_detail) == (
+            "Leader",
+            "Character",
+        )
 
     @pytest.mark.parametrize(
         "line,role,detail",

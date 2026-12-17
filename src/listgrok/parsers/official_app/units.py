@@ -37,15 +37,20 @@ ENHANCEMENT_REGEX = re.compile(
 # stays wargear. French puts a space before the colon.
 #
 # Recognised by shape, not from a list of groups, so it is narrowed to the
-# shape GW prints: a group of 2-5 words, the first capitalised (checked in
-# _allegiance), and whitespace after the colon. That keeps a one-word label
-# ("Note: ...", an unknown locale's "Mejora: X") and a URL a decoration.
+# shape GW prints: a group of 2-5 title-case words (checked in _allegiance:
+# the first capitalised, each later one capitalised or a connector of at most
+# MAX_CONNECTOR_LENGTH letters, as in "Mark of Chaos"), and whitespace after
+# the colon. That keeps a one-word label ("Note: ...", an unknown locale's
+# "Mejora: X"), a sentence-case note ("Deep strike on turn: two") and a URL
+# a decoration. Every English group in GW's app data is 2-3 words.
 # Words may be split by any run of whitespace, including the no-break and
 # narrow no-break spaces of the localised exports; the group is stored with
 # single plain spaces.
 ALLEGIANCE_REGEX = re.compile(
     r"^(?P<group>[^\s:]+(?:\s+[^\s:]+){1,4})\s?:\s+(?P<name>\S.*)$"
 )
+# "of", "du", "des", "als": short enough for a lowercase group word.
+MAX_CONNECTOR_LENGTH = 3
 # Attached-as roles and details are a closed set, so the French and German
 # words map to the English ones and a consumer filtering on "Leader" needs no
 # translation table. A word not listed is kept verbatim.
@@ -109,14 +114,17 @@ def _indent_tree(body_lines: Sequence[str]) -> list[Node]:
 def _glyph_tree(body_lines: Sequence[str]) -> list[Node]:
     """Build the forest for an unindented body where every line is bulleted.
 
-    A "◦" line is wargear of the nearest "Nx" "•" line above it; every "•"
-    line is a root. A body with no "◦" line therefore stays flat, like a
-    single-model unit in the classic dialect. Skipping other "•" lines matters
-    because the indented export nests "Warlord" under the model that carries
-    it, above that model's wargear (official_11); with the indentation gone it
-    reads "• 1x Tempestor Prime" / "• Warlord" / "◦ 1x Command Rod", and the
-    Command Rod belongs to the Tempestor Prime. A hand note in that place
-    ("• Note: deep strike") is skipped the same way.
+    A "◦" line is wargear of the nearest "•" line above it that is neither a
+    keyword nor a note; every "•" line is a root. A body with no "◦" line
+    therefore stays flat, like a single-model unit in the classic dialect.
+    Skipping keywords matters because the indented export nests "Warlord"
+    under the model that carries it, above that model's wargear (official_11);
+    with the indentation gone it reads "• 1x Tempestor Prime" / "• Warlord" /
+    "◦ 1x Command Rod", and the Command Rod belongs to the Tempestor Prime. A
+    hand note in that place ("• Note: deep strike") is skipped the same way.
+    Any other "•" line, such as a model line without a count, does take the
+    "◦" lines below it, so _populate keeps them as decorations instead of
+    crediting them to the model set above.
     """
     roots: list[Node] = []
     parent: Node | None = None
@@ -126,7 +134,7 @@ def _glyph_tree(body_lines: Sequence[str]) -> list[Node]:
             parent.children.append(node)
             continue
         roots.append(node)
-        if NUM_REGEX.match(node.text) is not None:
+        if not _is_keyword(node.text) and not _is_note(node.text):
             parent = node
     return roots
 
@@ -187,6 +195,16 @@ def _is_keyword(text: str) -> bool:
     )
 
 
+def _is_note(text: str) -> bool:
+    """True for a colon-labelled line that is no "Nx" model line: a note.
+
+    GW prints no model name with a colon, so in a glyph body, where nesting
+    is implicit, such a line ("Note: deep strike", a URL) is read as an
+    annotation between a model and its wargear, not as their owner.
+    """
+    return ":" in text and NUM_REGEX.match(text) is None
+
+
 def _allegiance(text: str) -> Allegiance | None:
     """The pick a "<group>: <name>" line makes; None for any other line."""
     if NUM_REGEX.match(text) is not None:
@@ -195,9 +213,14 @@ def _allegiance(text: str) -> Allegiance | None:
     # A malformed "Attached as: …" line stays a decoration, not a pick.
     if match is not None and ATTACHED_AS_LABEL_REGEX.match(text) is not None:
         return None
-    if match is None or not match.group("group")[0].isupper():
+    if match is None:
         return None
-    group = " ".join(match.group("group").split())
+    first, *rest = match.group("group").split()
+    if not first[0].isupper() or not all(
+        word[0].isupper() or len(word) <= MAX_CONNECTOR_LENGTH for word in rest
+    ):
+        return None
+    group = " ".join([first, *rest])
     return Allegiance(group=group, name=match.group("name").strip())
 
 
@@ -230,7 +253,31 @@ def _translate_role_detail(detail: str) -> str:
     )
 
 
+def _is_model_set(node: Node) -> bool:
+    return bool(node.children) and NUM_REGEX.match(node.text) is not None
+
+
+def _promote_model_sets(unit: Unit, roots: list[Node]) -> list[Node]:
+    """Keep a root that holds model sets as a decoration and lift them to roots.
+
+    A hand note indented one level out from a multi-model body ("• Note: …"
+    above "  • 4x Plague Marine" / "     ◦ 4x Boltgun") holds the model sets;
+    read as a flat body, they would become wargear and their wargear be lost.
+    """
+    promoted: list[Node] = []
+    for node in roots:
+        if NUM_REGEX.match(node.text) is None and any(
+            _is_model_set(child) for child in node.children
+        ):
+            unit.decorations.append(node.text)
+            promoted.extend(node.children)
+        else:
+            promoted.append(node)
+    return promoted
+
+
 def _populate(unit: Unit, roots: list[Node]) -> None:
+    roots = _promote_model_sets(unit, roots)
     models = [node for node in roots if not _lift_keyword(unit, node.text)]
 
     # Children under an "Nx" root mean each root is a model set with its
@@ -238,7 +285,7 @@ def _populate(unit: Unit, roots: list[Node]) -> None:
     # holding all of the wargear. Only "Nx" roots count, so a hand note
     # indented shallower than the rest of the body ("• Note: …" above the
     # wargear) cannot leave a unit with no model set.
-    if any(node.children and NUM_REGEX.match(node.text) for node in models):
+    if any(_is_model_set(node) for node in models):
         for node in models:
             match = NUM_REGEX.match(node.text)
             if match is None:
